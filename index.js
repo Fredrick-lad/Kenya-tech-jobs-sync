@@ -336,9 +336,48 @@ async function createGmailDraftForListing(accessToken, item) {
   }
 }
 
+async function ensureDatabaseSchema(databaseId) {
+  const res = await fetch(`https://api.notion.com/v1/databases/${databaseId}`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${NOTION_TOKEN}`,
+      "Notion-Version": "2022-06-28",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      properties: {
+        Company: { rich_text: {} },
+        Category: {
+          select: {
+            options: [
+              { name: "Internship", color: "blue" },
+              { name: "Industrial attachment", color: "purple" },
+              { name: "Graduate trainee", color: "green" },
+              { name: "Entry-level", color: "yellow" },
+              { name: "Contract", color: "orange" },
+              { name: "Full-Time", color: "red" },
+            ],
+          },
+        },
+        Link: { url: {} },
+        "Unique Key": { rich_text: {} },
+        Location: { rich_text: {} },
+        Eligibility: { rich_text: {} },
+        "Date Found": { date: {} },
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Notion schema sync failed (${res.status}): ${errText}`);
+  }
+}
+
 async function main() {
   assertEnv();
 
+  
   const aggregated = await searchJobsWithJina(SEARCH_QUERY, 10);
   if (!aggregated || !aggregated.trim()) {
     console.log("No search results returned from Jina; exiting cleanly.");
@@ -355,6 +394,7 @@ async function main() {
   let draftsCreated = 0;
   let skipped = 0;
 
+  await ensureDatabaseSchema(NOTION_DATABASE_ID);
   for (const item of listings) {
     const exists = await listingExistsInNotion(item.link);
     if (exists) {
