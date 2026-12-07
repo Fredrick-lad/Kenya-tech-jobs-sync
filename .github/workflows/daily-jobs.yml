@@ -2,8 +2,7 @@ name: Daily Technical Jobs Sync
 
 on:
   schedule:
-    # Runs Monday–Friday at 07:00 EAT (04:00 UTC)
-    - cron: "0 4 * * 1-5"
+    - cron: "*/5 * * * *"
   workflow_dispatch: {}
 
 jobs:
