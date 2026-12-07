@@ -10,16 +10,27 @@ const GMAIL_CLIENT_SECRET = process.env.GMAIL_CLIENT_SECRET;
 const GMAIL_REFRESH_TOKEN = process.env.GMAIL_REFRESH_TOKEN;
 const DRAFT_TO_EMAIL = process.env.DRAFT_TO_EMAIL || "leo707679@gmail.com";
 
-const SEARCH_QUERY =
-  "Kenya technical jobs IT support software cybersecurity networking data systems internships graduate trainee entry level remote";
+const SEARCH_QUERIES = [
+  "Kenya IT internship software developer intern entry level junior 2026",
+  "Kenya industrial attachment ICT computer science business IT graduate trainee 2026",
+  "Kenya IT support helpdesk technician intern attachment networking LAN WAN 2026",
+  "junior network technician IT support specialist entry level remote Kenya",
+  "junior software engineer frontend backend data analyst intern remote Kenya",
+];
 
-const SYSTEM_INSTRUCTION = `You are a practical technical-job filter. Review the aggregated job-feed items and keep roles that are technical or tech-adjacent, including IT support, help desk, systems administration, networking, hardware, field or site operations, cybersecurity, software or web development, databases, data analysis, business systems, digital operations, technical project coordination, QA/testing, technical sales or customer support, and roles involving meaningful use of technical systems or tools.
+const SYSTEM_INSTRUCTION = `You are a strict beginner-level technical-job filter for a candidate in Kenya (including remote roles open to Kenya) with skills in software/web/app development, business systems/data, office networks (LAN/WAN, routing/switching, IP addressing, Wi-Fi, IP telephony, hardware setup), and first-line IT/technical support.
 
-Include internships, industrial attachments, apprenticeships, graduate trainee roles, entry-level roles, contract roles, and full-time roles. Include remote, hybrid, office, lab, data-center, field, and on-site roles. Do not require the job to mention BIT specifically or to be located in Kenya when the feed provides a relevant technical role.
+INCLUDE ONLY BEGINNER POSTS:
+- Internships, industrial attachments, graduate trainee programs, and true entry-level / junior roles (typically 0-2 years of experience, student or fresh-graduate friendly).
+- Contract or full-time roles ONLY when clearly junior, trainee, or entry-level with low/no prior experience barriers.
+- Relevant tracks: IT support, help desk, desktop/hardware setup, office networking/network support, systems/database/data roles, and junior software/web development.
 
-Exclude roles that are purely non-technical, such as general sales, basic retail cashiering, pure accounting or HR, general reception, or administrative work without meaningful technical or systems duties.
+STRICTLY EXCLUDE:
+- Mid-level, senior, lead, principal, staff, manager, head of department, director, or architect roles.
+- Listings requiring 3+ years of experience or heavy prior management/production leadership.
+- Purely non-technical roles without meaningful IT, systems, or network duties.
 
-Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with exactly one top-level key, listings. Each listing must have exactly these keys: company, role, category, location, deadline, link, source, notes. The category value MUST be exactly one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time. If the source does not clearly state a category, use Full-Time. Use N/A for missing values in the other fields. Put a short explanation of the technical relevance in notes. If nothing matches, return {"listings":[]}. Output only the JSON object beginning with { and ending with }; never output Markdown, code fences, commentary, or explanatory text.`;
+Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with exactly one top-level key, listings. Each listing must have exactly these keys: company, role, category, location, deadline, link, source, notes. The category value MUST be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time. If the source does not clearly state a category, use Entry-level (or Full-Time if explicitly a full-time junior role). Use N/A for missing values in the other fields. Put a short explanation of why it fits a beginner technical/network/support track in notes. If nothing matches, return {"listings":[]}. Output only the JSON object beginning with { and ending with }; never output Markdown, code fences, commentary, or explanatory text.`;
 
 const ALLOWED_CATEGORIES = new Set([
   "Internship",
@@ -29,6 +40,28 @@ const ALLOWED_CATEGORIES = new Set([
   "Contract",
   "Full-Time",
 ]);
+
+const SENIOR_TITLE_REGEX =
+  /\b(senior|sr\.?|lead|principal|staff|manager|head of|director|vp|architect)\b/i;
+const HIGH_EXPERIENCE_REGEX = /\b([3-9]|\d{2,})\+?\s*(years?|yrs?)\b/i;
+const ENTRY_EXPERIENCE_REGEX = /\b(0[-–]2|1[-–]2|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level)\b/i;
+
+function isBeginnerListing(item) {
+  const role = String(item.role || "");
+  const notes = String(item.notes || "");
+  const category = String(item.category || "");
+  const combined = `${role} ${category} ${notes}`;
+
+  if (SENIOR_TITLE_REGEX.test(role)) {
+    return false;
+  }
+
+  if (HIGH_EXPERIENCE_REGEX.test(combined) && !ENTRY_EXPERIENCE_REGEX.test(combined)) {
+    return false;
+  }
+
+  return true;
+}
 
 function assertEnv() {
   const missing = [
@@ -65,7 +98,7 @@ function toBase64Url(str) {
     .replace(/=+$/, "");
 }
 
-async function searchJobsWithJina(query, count = 10) {
+async function searchJobsWithJina(query, count = 8) {
   const url = new URL("https://s.jina.ai/");
   url.searchParams.set("q", query);
   url.searchParams.set("count", String(count));
@@ -92,7 +125,7 @@ async function searchJobsWithJina(query, count = 10) {
           item.title ? `### ${item.title}` : "",
           item.url ? `URL: ${item.url}` : "",
           item.description || "",
-          item.content || "",
+          item.content ? item.content.slice(0, 1500) : "",
         ]
           .filter(Boolean)
           .join("\n")
@@ -101,6 +134,19 @@ async function searchJobsWithJina(query, count = 10) {
   }
 
   return typeof data === "string" ? data : JSON.stringify(data);
+}
+
+async function searchAllQueriesWithJina(queries, countPerQuery = 8) {
+  const sections = [];
+
+  for (const query of queries) {
+    const resultText = await searchJobsWithJina(query, countPerQuery);
+    if (resultText && resultText.trim()) {
+      sections.push(`=== QUERY: ${query} ===\n${resultText}`);
+    }
+  }
+
+  return sections.join("\n\n==============================\n\n");
 }
 
 async function filterListingsWithGemini(aggregatedText) {
@@ -120,7 +166,7 @@ async function filterListingsWithGemini(aggregatedText) {
       contents: [
         {
           role: "user",
-          parts: [{ text: aggregatedText }],
+          parts: [{ text: aggregatedText.slice(0, 120000) }],
         },
       ],
       generationConfig: {
@@ -188,7 +234,7 @@ function normalizeCategory(category) {
   if (category && ALLOWED_CATEGORIES.has(category)) {
     return category;
   }
-  return "Full-Time";
+  return "Entry-level";
 }
 
 function isValidHttpUrl(value) {
@@ -238,7 +284,6 @@ async function createNotionJobPage(item) {
 
   const properties = {};
 
-  // 1. Find the database's actual title property ("Role", "Name", etc.)
   const titleEntry = Object.entries(schema).find(
     ([, prop]) => prop?.type === "title"
   );
@@ -248,7 +293,6 @@ async function createNotionJobPage(item) {
     };
   }
 
-  // 2. Map optional/standard fields only if they exist and match type
   if (schema.Company?.type === "rich_text") {
     properties.Company = {
       rich_text: [{ text: { content: String(company).slice(0, 2000) } }],
@@ -397,7 +441,6 @@ async function ensureDatabaseSchema(databaseId) {
   const schema = await getDatabaseSchema(databaseId);
   const propertiesPatch = {};
 
-  // Rename the default title column (e.g., "Name") to "Role" if needed
   const titleEntry = Object.entries(schema).find(
     ([, prop]) => prop?.type === "title"
   );
@@ -424,7 +467,6 @@ async function ensureDatabaseSchema(databaseId) {
     };
   }
 
-  // Only create Status as a select if it doesn't exist yet (Notion API cannot create status-type columns directly)
   if (!schema.Status) {
     propertiesPatch.Status = {
       select: {
@@ -478,15 +520,17 @@ async function ensureDatabaseSchema(databaseId) {
 async function main() {
   assertEnv();
 
-  
-  const aggregated = await searchJobsWithJina(SEARCH_QUERY, 10);
+  const aggregated = await searchAllQueriesWithJina(SEARCH_QUERIES, 8);
   if (!aggregated || !aggregated.trim()) {
     console.log("No search results returned from Jina; exiting cleanly.");
     return;
   }
 
-  const listings = await filterListingsWithGemini(aggregated);
-  console.log(`Gemini returned ${listings.length} technical listing(s).`);
+  const rawListings = await filterListingsWithGemini(aggregated);
+  const listings = rawListings.filter(isBeginnerListing);
+  console.log(
+    `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} beginner listing(s).`
+  );
 
   const draftEnabled = gmailDraftsEnabled();
   const gmailAccessToken = draftEnabled ? await getGmailAccessToken() : null;
