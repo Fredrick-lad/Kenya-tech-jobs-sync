@@ -200,7 +200,28 @@ function isValidHttpUrl(value) {
   }
 }
 
+let cachedDatabaseSchema = null;
+
+async function getDatabaseSchema(databaseId) {
+  if (cachedDatabaseSchema) return cachedDatabaseSchema;
+
+  const res = await fetch(`https://api.notion.com/v1/databases/${databaseId}`, {
+    method: "GET",
+    headers: notionHeaders(),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Notion database fetch failed (${res.status}): ${errText}`);
+  }
+
+  const data = await res.json();
+  cachedDatabaseSchema = data.properties || {};
+  return cachedDatabaseSchema;
+}
+
 async function createNotionJobPage(item) {
+  const schema = await getDatabaseSchema(NOTION_DATABASE_ID);
   const todayIso = new Date().toISOString().slice(0, 10);
   const role = (item.role || "Untitled Technical Role").slice(0, 200);
   const company = item.company || "N/A";
@@ -215,34 +236,70 @@ async function createNotionJobPage(item) {
     .filter(Boolean)
     .join(" | ");
 
-  const properties = {
-    Role: {
-      title: [{ text: { content: role } }],
-    },
-    Company: {
-      rich_text: [{ text: { content: String(company).slice(0, 2000) } }],
-    },
-    Category: {
-      select: { name: category },
-    },
-    Status: {
-      status: { name: "New" },
-    },
-    "Unique Key": {
-      rich_text: [{ text: { content: String(link).slice(0, 2000) } }],
-    },
-    Location: {
-      rich_text: [{ text: { content: String(location).slice(0, 2000) } }],
-    },
-    Eligibility: {
-      rich_text: [{ text: { content: String(notes).slice(0, 2000) } }],
-    },
-    "Date Found": {
-      date: { start: todayIso },
-    },
-  };
+  const properties = {};
 
-  if (isValidHttpUrl(link)) {
+  // 1. Find the database's actual title property ("Role", "Name", etc.)
+  const titleEntry = Object.entries(schema).find(
+    ([, prop]) => prop?.type === "title"
+  );
+  if (titleEntry) {
+    properties[titleEntry[0]] = {
+      title: [{ text: { content: role } }],
+    };
+  }
+
+  // 2. Map optional/standard fields only if they exist and match type
+  if (schema.Company?.type === "rich_text") {
+    properties.Company = {
+      rich_text: [{ text: { content: String(company).slice(0, 2000) } }],
+    };
+  }
+
+  if (schema.Category?.type === "select") {
+    properties.Category = {
+      select: { name: category },
+    };
+  } else if (schema.Category?.type === "rich_text") {
+    properties.Category = {
+      rich_text: [{ text: { content: category } }],
+    };
+  }
+
+  if (schema.Status?.type === "status") {
+    properties.Status = {
+      status: { name: "New" },
+    };
+  } else if (schema.Status?.type === "select") {
+    properties.Status = {
+      select: { name: "New" },
+    };
+  }
+
+  if (schema["Unique Key"]?.type === "rich_text") {
+    properties["Unique Key"] = {
+      rich_text: [{ text: { content: String(link).slice(0, 2000) } }],
+    };
+  }
+
+  if (schema.Location?.type === "rich_text") {
+    properties.Location = {
+      rich_text: [{ text: { content: String(location).slice(0, 2000) } }],
+    };
+  }
+
+  if (schema.Eligibility?.type === "rich_text") {
+    properties.Eligibility = {
+      rich_text: [{ text: { content: String(notes).slice(0, 2000) } }],
+    };
+  }
+
+  if (schema["Date Found"]?.type === "date") {
+    properties["Date Found"] = {
+      date: { start: todayIso },
+    };
+  }
+
+  if (schema.Link?.type === "url" && isValidHttpUrl(link)) {
     properties.Link = { url: link };
   }
 
