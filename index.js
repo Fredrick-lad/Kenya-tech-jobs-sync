@@ -394,34 +394,74 @@ async function createGmailDraftForListing(accessToken, item) {
 }
 
 async function ensureDatabaseSchema(databaseId) {
+  const schema = await getDatabaseSchema(databaseId);
+  const propertiesPatch = {};
+
+  // Rename the default title column (e.g., "Name") to "Role" if needed
+  const titleEntry = Object.entries(schema).find(
+    ([, prop]) => prop?.type === "title"
+  );
+  if (titleEntry && titleEntry[0] !== "Role") {
+    propertiesPatch[titleEntry[0]] = { name: "Role" };
+  }
+
+  if (!schema.Company) {
+    propertiesPatch.Company = { rich_text: {} };
+  }
+
+  if (!schema.Category) {
+    propertiesPatch.Category = {
+      select: {
+        options: [
+          { name: "Internship", color: "blue" },
+          { name: "Industrial attachment", color: "purple" },
+          { name: "Graduate trainee", color: "green" },
+          { name: "Entry-level", color: "yellow" },
+          { name: "Contract", color: "orange" },
+          { name: "Full-Time", color: "red" },
+        ],
+      },
+    };
+  }
+
+  // Only create Status as a select if it doesn't exist yet (Notion API cannot create status-type columns directly)
+  if (!schema.Status) {
+    propertiesPatch.Status = {
+      select: {
+        options: [{ name: "New", color: "blue" }],
+      },
+    };
+  }
+
+  if (!schema.Link) {
+    propertiesPatch.Link = { url: {} };
+  }
+
+  if (!schema["Unique Key"]) {
+    propertiesPatch["Unique Key"] = { rich_text: {} };
+  }
+
+  if (!schema.Location) {
+    propertiesPatch.Location = { rich_text: {} };
+  }
+
+  if (!schema.Eligibility) {
+    propertiesPatch.Eligibility = { rich_text: {} };
+  }
+
+  if (!schema["Date Found"]) {
+    propertiesPatch["Date Found"] = { date: {} };
+  }
+
+  if (Object.keys(propertiesPatch).length === 0) {
+    return schema;
+  }
+
   const res = await fetch(`https://api.notion.com/v1/databases/${databaseId}`, {
     method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${NOTION_TOKEN}`,
-      "Notion-Version": "2022-06-28",
-      "Content-Type": "application/json",
-    },
+    headers: notionHeaders(),
     body: JSON.stringify({
-      properties: {
-        Company: { rich_text: {} },
-        Category: {
-          select: {
-            options: [
-              { name: "Internship", color: "blue" },
-              { name: "Industrial attachment", color: "purple" },
-              { name: "Graduate trainee", color: "green" },
-              { name: "Entry-level", color: "yellow" },
-              { name: "Contract", color: "orange" },
-              { name: "Full-Time", color: "red" },
-            ],
-          },
-        },
-        Link: { url: {} },
-        "Unique Key": { rich_text: {} },
-        Location: { rich_text: {} },
-        Eligibility: { rich_text: {} },
-        "Date Found": { date: {} },
-      },
+      properties: propertiesPatch,
     }),
   });
 
@@ -429,6 +469,10 @@ async function ensureDatabaseSchema(databaseId) {
     const errText = await res.text();
     throw new Error(`Notion schema sync failed (${res.status}): ${errText}`);
   }
+
+  const updated = await res.json();
+  cachedDatabaseSchema = updated.properties || null;
+  return cachedDatabaseSchema;
 }
 
 async function main() {
