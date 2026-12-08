@@ -19,7 +19,7 @@ const CANDIDATE_PROFILE = `
 Name: Fredrick Mwangangi
 Location: Nakuru / Machakos, Kenya (Open to on-site, hybrid, and remote roles)
 Email: ${DRAFT_TO_EMAIL}
-GitHub: https://github.com/F1r2e3d4
+GitHub: https://github.com/Fredrick-lad
 
 EDUCATION:
 - Bachelor of Business Information Technology (BBIT), Kabarak University, Nakuru (2022 – Expected Dec 2027)
