@@ -2,9 +2,15 @@ name: Daily Technical Jobs Sync
 
 on:
   schedule:
+    # Minimum supported interval is every 5 minutes (UTC):
+    - cron: "*/5 * * * *"
+    # Or use specific times, e.g.:
     # - cron: "0 7,10,12,16,19 * * *"
-     - cron: "* * * * *"
   workflow_dispatch: {}
+
+concurrency:
+  group: daily-technical-jobs-sync
+  cancel-in-progress: false
 
 jobs:
   sync-jobs:
