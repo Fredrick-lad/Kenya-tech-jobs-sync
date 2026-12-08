@@ -4,11 +4,12 @@ const NOTION_TOKEN = process.env.NOTION_TOKEN;
 const NOTION_DATABASE_ID =
   process.env.NOTION_DATABASE_ID || "42e338f3e31b801caaedcf18e4ea29e4";
 
-// Optional Gmail draft creation (requires all three OAuth2 env vars)
+// Google OAuth2 credentials (used for both Gmail drafts & Google Drive CV uploads)
 const GMAIL_CLIENT_ID = process.env.GMAIL_CLIENT_ID;
 const GMAIL_CLIENT_SECRET = process.env.GMAIL_CLIENT_SECRET;
 const GMAIL_REFRESH_TOKEN = process.env.GMAIL_REFRESH_TOKEN;
 const DRAFT_TO_EMAIL = process.env.DRAFT_TO_EMAIL || "leo707679@gmail.com";
+const DRIVE_FOLDER_ID = process.env.DRIVE_FOLDER_ID || "";
 
 // Gemini models tried in order (with retries on transient 503/429 errors)
 const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
@@ -18,7 +19,7 @@ const CANDIDATE_PROFILE = `
 Name: Fredrick Mwangangi
 Location: Nakuru / Machakos, Kenya (Open to on-site, hybrid, and remote roles)
 Email: ${DRAFT_TO_EMAIL}
-GitHub: https://github.com/Fredrick-lad
+GitHub: https://github.com/F1r2e3d4
 
 EDUCATION:
 - Bachelor of Business Information Technology (BBIT), Kabarak University, Nakuru (2022 – Expected Dec 2027)
@@ -71,7 +72,7 @@ STRICT RULES:
 - Never fabricate companies, degrees, certifications, job titles, or years of experience not present in the Candidate Profile.
 - Emphasize the exact overlap between the job listing (e.g., IT support, networking/VoIP, software/web development, systems/data) and the candidate's real experience (ICT Authority attachment, Clear View full-stack app, Linux/Windows administration, GitHub Actions/API automation).
 - Keep the cover letter concise (3-4 short paragraphs, professional, confident, warm, and ready to send).
-- Format the tailored resume cleanly using plain-text / lightweight Markdown headings and bullet points so it is easy to review and copy or export to PDF/DOCX.
+- Format the tailored resume cleanly using lightweight Markdown (# Name, ## Section Headings, and - bullet points) so it converts cleanly into a Google Doc.
 - If an application email address appears in the job notes, extract it into recipientEmail; otherwise set recipientEmail to "N/A".
 
 Return ONLY a single valid JSON object with these exact keys:
@@ -144,7 +145,7 @@ function assertEnv() {
   }
 }
 
-function gmailDraftsEnabled() {
+function googleOAuthEnabled() {
   return Boolean(GMAIL_CLIENT_ID && GMAIL_CLIENT_SECRET && GMAIL_REFRESH_TOKEN);
 }
 
@@ -168,6 +169,95 @@ function formatTextBlockToHtml(text = "") {
         )}</p>`
     )
     .join("");
+}
+
+function formatInlineMarkdown(text = "") {
+  return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function markdownResumeToDocHtml(markdown = "") {
+  const lines = String(markdown).split(/\r?\n/);
+  const htmlParts = [];
+  let inList = false;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+
+    if (!line) {
+      if (inList) {
+        htmlParts.push("</ul>");
+        inList = false;
+      }
+      continue;
+    }
+
+    if (/^[-*•]\s+/.test(line)) {
+      if (!inList) {
+        htmlParts.push('<ul style="margin: 4px 0 10px 20px; padding: 0;">');
+        inList = true;
+      }
+      const itemText = line.replace(/^[-*•]\s+/, "");
+      htmlParts.push(
+        `<li style="margin-bottom: 4px; line-height: 1.4;">${formatInlineMarkdown(
+          itemText
+        )}</li>`
+      );
+      continue;
+    }
+
+    if (inList) {
+      htmlParts.push("</ul>");
+      inList = false;
+    }
+
+    if (line.startsWith("### ")) {
+      htmlParts.push(
+        `<h3 style="margin: 10px 0 3px 0; font-size: 11.5pt; color: #111827;">${formatInlineMarkdown(
+          line.slice(4)
+        )}</h3>`
+      );
+    } else if (line.startsWith("## ")) {
+      htmlParts.push(
+        `<h2 style="margin: 14px 0 6px 0; font-size: 12pt; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid #9ca3af; padding-bottom: 2px; color: #111827;">${formatInlineMarkdown(
+          line.slice(3)
+        )}</h2>`
+      );
+    } else if (line.startsWith("# ")) {
+      htmlParts.push(
+        `<h1 style="margin: 0 0 4px 0; font-size: 18pt; color: #111827;">${formatInlineMarkdown(
+          line.slice(2)
+        )}</h1>`
+      );
+    } else {
+      htmlParts.push(
+        `<p style="margin: 3px 0 6px 0; line-height: 1.45;">${formatInlineMarkdown(
+          line
+        )}</p>`
+      );
+    }
+  }
+
+  if (inList) {
+    htmlParts.push("</ul>");
+  }
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.5pt;
+      color: #1f2937;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+${htmlParts.join("\n")}
+</body>
+</html>`;
 }
 
 function toBase64Url(str) {
@@ -518,7 +608,7 @@ async function createNotionJobPage(item) {
   }
 }
 
-async function getGmailAccessToken() {
+async function getGoogleAccessToken() {
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -532,17 +622,75 @@ async function getGmailAccessToken() {
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gmail token refresh failed (${res.status}): ${errText}`);
+    throw new Error(`Google OAuth token refresh failed (${res.status}): ${errText}`);
   }
 
   const data = await res.json();
   if (!data.access_token) {
-    throw new Error("Gmail token response did not include access_token");
+    throw new Error("Google OAuth token response did not include access_token");
   }
   return data.access_token;
 }
 
-async function createGmailDraftForListing(accessToken, item, materials) {
+function sanitizeFileName(value = "") {
+  return String(value)
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function uploadCvToGoogleDrive(accessToken, item, resumeMarkdown) {
+  const safeRole = sanitizeFileName(item.role || "Technical Role");
+  const safeCompany = sanitizeFileName(item.company || "Company");
+  const docTitle = `Fredrick_Mwangangi_CV - ${safeRole} (${safeCompany})`.slice(
+    0,
+    180
+  );
+
+  const metadata = {
+    name: docTitle,
+    mimeType: "application/vnd.google-apps.document",
+  };
+  if (DRIVE_FOLDER_ID) {
+    metadata.parents = [DRIVE_FOLDER_ID];
+  }
+
+  const htmlContent = markdownResumeToDocHtml(resumeMarkdown);
+  const boundary = `boundary_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+  const multipartBody = [
+    `--${boundary}`,
+    "Content-Type: application/json; charset=UTF-8",
+    "",
+    JSON.stringify(metadata),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "",
+    htmlContent,
+    `--${boundary}--`,
+  ].join("\r\n");
+
+  const res = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": `multipart/related; boundary=${boundary}`,
+      },
+      body: multipartBody,
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Google Drive CV upload failed (${res.status}): ${errText}`);
+  }
+
+  return res.json();
+}
+
+async function createGmailDraftForListing(accessToken, item, materials, driveFile) {
   const role = item.role || "N/A";
   const company = item.company || "N/A";
   const location = item.location || "N/A";
@@ -555,6 +703,14 @@ async function createGmailDraftForListing(accessToken, item, materials) {
   const linkHtml = isValidHttpUrl(link)
     ? `<a href="${safeLink}">${safeLink}</a>`
     : safeLink;
+
+  const cvUrl = driveFile?.webViewLink || "";
+  const cvName = driveFile?.name || "Tailored CV (Google Drive)";
+  const cvDriveHtml = isValidHttpUrl(cvUrl)
+    ? `<a href="${escapeHtml(cvUrl)}" style="color: #2563eb; font-weight: 600;">${escapeHtml(
+        cvName
+      )}</a>`
+    : escapeHtml(cvName);
 
   const htmlBody = `
 <div style="font-family: Arial, sans-serif; color: #1f2937; max-width: 760px;">
@@ -572,21 +728,23 @@ async function createGmailDraftForListing(accessToken, item, materials) {
     <p style="margin: 4px 0; font-size: 13px;"><strong>Recommended Email Subject:</strong> ${escapeHtml(
       materials.subject
     )}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Tailored CV in Google Drive:</strong> ${cvDriveHtml}</p>
     <p style="margin: 4px 0; font-size: 13px;"><strong>Job Link:</strong> ${linkHtml}</p>
     <p style="margin: 4px 0; font-size: 13px;"><strong>Match Notes:</strong> ${escapeHtml(
       notes
     )}</p>
   </div>
 
-  <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">1. Tailored Introduction Letter</h3>
-  <div style="margin-bottom: 24px; font-size: 14px;">
+  <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">Tailored Introduction Letter</h3>
+  <div style="margin-bottom: 20px; font-size: 14px;">
     ${formatTextBlockToHtml(materials.coverLetter)}
   </div>
 
-  <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">2. Tailored Resume</h3>
-  <pre style="white-space: pre-wrap; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; background: #fafafa; border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px;">${escapeHtml(
-    materials.resumeMarkdown
-  )}</pre>
+  <p style="font-size: 13px; color: #4b5563; background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px 12px; border-radius: 6px;">
+    Your tailored CV has been saved to Google Drive as <strong>${escapeHtml(
+      cvName
+    )}</strong> (${cvDriveHtml}). Open or export it as PDF/DOCX, or insert it directly using the Google Drive icon when composing your email.
+  </p>
 </div>`.trim();
 
   const rawMessage = [
@@ -663,7 +821,7 @@ async function ensureDatabaseSchema(databaseId) {
   }
 
   if (!schema["Unique Key"]) {
-    propertiesPatch["Unique Key"] = { rich_text: {} };
+    properties["Unique Key"] = { rich_text: {} };
   }
 
   if (!schema.Location) {
@@ -715,10 +873,11 @@ async function main() {
     `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} matching listing(s).`
   );
 
-  const draftEnabled = gmailDraftsEnabled();
-  const gmailAccessToken = draftEnabled ? await getGmailAccessToken() : null;
+  const oauthEnabled = googleOAuthEnabled();
+  const googleAccessToken = oauthEnabled ? await getGoogleAccessToken() : null;
 
   let created = 0;
+  let cvsUploaded = 0;
   let draftsCreated = 0;
   let skipped = 0;
 
@@ -733,14 +892,26 @@ async function main() {
     await createNotionJobPage(item);
     created += 1;
 
-    if (gmailAccessToken) {
+    if (googleAccessToken) {
       try {
         const materials = await generateApplicationMaterialsWithGemini(item);
-        await createGmailDraftForListing(gmailAccessToken, item, materials);
+        const driveFile = await uploadCvToGoogleDrive(
+          googleAccessToken,
+          item,
+          materials.resumeMarkdown
+        );
+        cvsUploaded += 1;
+
+        await createGmailDraftForListing(
+          googleAccessToken,
+          item,
+          materials,
+          driveFile
+        );
         draftsCreated += 1;
       } catch (err) {
         console.error(
-          `Failed to generate/create Gmail draft for "${item.role}" at "${item.company}":`,
+          `Failed to create Drive CV / Gmail draft for "${item.role}" at "${item.company}":`,
           err.message
         );
       }
@@ -748,7 +919,7 @@ async function main() {
   }
 
   console.log(
-    `Done. Notion created: ${created}, Gmail drafts: ${draftsCreated}, Skipped duplicates: ${skipped}.`
+    `Done. Notion created: ${created}, Drive CVs: ${cvsUploaded}, Gmail drafts: ${draftsCreated}, Skipped duplicates: ${skipped}.`
   );
 }
 
