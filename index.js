@@ -10,6 +10,9 @@ const GMAIL_CLIENT_SECRET = process.env.GMAIL_CLIENT_SECRET;
 const GMAIL_REFRESH_TOKEN = process.env.GMAIL_REFRESH_TOKEN;
 const DRAFT_TO_EMAIL = process.env.DRAFT_TO_EMAIL || "leo707679@gmail.com";
 
+// Gemini models tried in order (with retries on transient 503/429 errors)
+const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
+
 // Grounded candidate profile used by Gemini to tailor resumes & cover letters
 const CANDIDATE_PROFILE = `
 Name: Fredrick Mwangangi
@@ -23,9 +26,9 @@ EDUCATION:
 
 EXPERIENCE:
 - ICT Attaché (Industrial Attachment), ICT Authority (ICTA), Nyeri County (Sep 2026 – Nov 2026)
-  * Performed Digital Literacy Programme (DLP) hardware inspection, acceptance, and deployment of laptops and interactive boards across schools in Mathira East, Mathira West, and Nyeri Town.
-  * Diagnosed and resolved office IP-PBX/VoIP telephony issues, LAN/WAN connectivity, and end-user workstation problems.
-  * Documented asset inventories, technical acceptance checklists, and support resolutions.
+  - Performed Digital Literacy Programme (DLP) hardware inspection, acceptance, and deployment of laptops and interactive boards across schools in Mathira East, Mathira West, and Nyeri Town.
+  - Diagnosed and resolved office IP-PBX/VoIP telephony issues, LAN/WAN connectivity, and end-user workstation problems.
+  - Documented asset inventories, technical acceptance checklists, and support resolutions.
 
 TECHNICAL SKILLS:
 - Networking & IT Support: LAN/WAN troubleshooting, IP addressing, Wi-Fi configuration, IP-PBX/VoIP telephony, hardware/OS setup (Linux Ubuntu/Fedora & Windows 10/11), end-user technical support.
@@ -46,19 +49,19 @@ const SEARCH_QUERIES = [
   "junior software engineer frontend backend data analyst intern remote Kenya",
 ];
 
-const SYSTEM_INSTRUCTION = `You are a strict beginner-level technical-job filter for a candidate in Kenya (including remote roles open to Kenya) with skills in software/web/app development, business systems/data, office networks (LAN/WAN, routing/switching, IP addressing, Wi-Fi, IP telephony, hardware setup), and first-line IT/technical support.
+const SYSTEM_INSTRUCTION = `You are a practical technical-job filter for a candidate in Kenya (including remote roles open to Kenya) with skills in software/web/app development, business systems/data, office networks (LAN/WAN, IP addressing, Wi-Fi, IP telephony, hardware setup), and IT/technical support.
 
-INCLUDE ONLY BEGINNER POSTS:
-- Internships, industrial attachments, graduate trainee programs, and true entry-level / junior roles (typically 0-2 years of experience, student or fresh-graduate friendly).
-- Contract or full-time roles ONLY when clearly junior, trainee, or entry-level with low/no prior experience barriers.
-- Relevant tracks: IT support, help desk, desktop/hardware setup, office networking/network support, systems/database/data roles, and junior software/web development.
+INCLUDE:
+- Internships, industrial attachments, graduate trainee programs, and entry-level, junior, associate, or assistant technical roles.
+- Roles in IT support, help desk, desktop/hardware setup, networking/systems/database/data, QA/testing, automation, and software/web/app development—even if experience requirements aren't explicitly stated or are modest (around 0–3 years).
+- Keep borderline early-career or general tech roles rather than over-filtering them out.
 
-STRICTLY EXCLUDE:
-- Mid-level, senior, lead, principal, staff, manager, head of department, director, or architect roles.
-- Listings requiring 3+ years of experience or heavy prior management/production leadership.
-- Purely non-technical roles without meaningful IT, systems, or network duties.
+EXCLUDE ONLY:
+- Clear senior, lead, principal, staff, manager, head of department, director, or VP roles.
+- Roles explicitly asking for 4+ or 5+ years of experience without entry/junior/trainee/intern/attachment framing.
+- Completely non-technical roles with no IT, systems, data, network, or software relevance.
 
-Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with exactly one top-level key, listings. Each listing must have exactly these keys: company, role, category, location, deadline, link, source, notes. The category value MUST be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time. If the source does not clearly state a category, use Entry-level (or Full-Time if explicitly a full-time junior role). Use N/A for missing values in the other fields. Put a short explanation of why it fits a beginner technical/network/support track in notes (include any application email address if found in the snippet). If nothing matches, return {"listings":[]}. Output only the JSON object beginning with { and ending with }; never output Markdown, code fences, commentary, or explanatory text.`;
+Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with one top-level key, listings. Each listing should have: company, role, category, location, deadline, link, source, notes. Category should be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time (default to Entry-level if unclear). Use N/A for missing fields. Put a brief note on why it fits and any application email found in notes. If nothing matches, return {"listings":[]}. Output only valid JSON with no Markdown fences or extra text.`;
 
 const APPLICATION_SYSTEM_INSTRUCTION = `You are an expert technical career writer tailoring job application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
 
@@ -90,10 +93,13 @@ const ALLOWED_CATEGORIES = new Set([
 ]);
 
 const SENIOR_TITLE_REGEX =
-  /\b(senior|sr\.?|lead|principal|staff|manager|head of|director|vp|architect)\b/i;
-const HIGH_EXPERIENCE_REGEX = /\b([3-9]|\d{2,})\+?\s*(years?|yrs?)\b/i;
+  /\b(sr\.?|principal|staff|head of|director|vp|vice president|chief|architect)\b/i;
+const STRICT_SENIOR_OR_MANAGER_REGEX = /\b(senior|manager|lead)\b/i;
+const JUNIOR_OVERRIDE_REGEX =
+  /\b(junior|jr\.?|intern|internship|attachment|trainee|graduate|entry[- ]level|assistant|associate)\b/i;
+const HIGH_EXPERIENCE_REGEX = /\b([4-9]|\d{2,})\+?\s*(years?|yrs?)\b/i;
 const ENTRY_EXPERIENCE_REGEX =
-  /\b(0[-–]2|1[-–]2|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level)\b/i;
+  /\b(0[-–]3|1[-–]3|2[-–]3|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level|assistant|associate)\b/i;
 
 function isBeginnerListing(item) {
   const role = String(item.role || "");
@@ -105,7 +111,17 @@ function isBeginnerListing(item) {
     return false;
   }
 
-  if (HIGH_EXPERIENCE_REGEX.test(combined) && !ENTRY_EXPERIENCE_REGEX.test(combined)) {
+  if (
+    STRICT_SENIOR_OR_MANAGER_REGEX.test(role) &&
+    !JUNIOR_OVERRIDE_REGEX.test(role)
+  ) {
+    return false;
+  }
+
+  if (
+    HIGH_EXPERIENCE_REGEX.test(combined) &&
+    !ENTRY_EXPERIENCE_REGEX.test(combined)
+  ) {
     return false;
   }
 
@@ -122,7 +138,9 @@ function assertEnv() {
     .map(([key]) => key);
 
   if (missing.length > 0) {
-    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+    throw new Error(
+      `Missing required environment variables: ${missing.join(", ")}`
+    );
   }
 }
 
@@ -142,7 +160,13 @@ function escapeHtml(value = "") {
 function formatTextBlockToHtml(text = "") {
   return escapeHtml(text)
     .split(/\n{2,}/)
-    .map((para) => `<p style="margin: 0 0 12px 0; line-height: 1.55;">${para.replace(/\n/g, "<br>")}</p>`)
+    .map(
+      (para) =>
+        `<p style="margin: 0 0 12px 0; line-height: 1.55;">${para.replace(
+          /\n/g,
+          "<br>"
+        )}</p>`
+    )
     .join("");
 }
 
@@ -152,6 +176,18 @@ function toBase64Url(str) {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableGeminiError(status, errText = "") {
+  return (
+    status === 503 ||
+    status === 429 ||
+    /UNAVAILABLE|high demand|overloaded|RESOURCE_EXHAUSTED/i.test(errText)
+  );
 }
 
 async function searchJobsWithJina(query, count = 8) {
@@ -206,46 +242,74 @@ async function searchAllQueriesWithJina(queries, countPerQuery = 8) {
 }
 
 async function callGeminiJson(systemInstruction, userPrompt) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-    GEMINI_API_KEY
-  )}`;
+  let lastError = null;
 
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      system_instruction: {
-        parts: [{ text: systemInstruction }],
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: userPrompt }],
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+      GEMINI_API_KEY
+    )}`;
+
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
         },
-      ],
-      generationConfig: {
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+          },
+        }),
+      });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Gemini API failed (${res.status}): ${errText}`);
+      if (res.ok) {
+        const data = await res.json();
+        const rawText =
+          data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || "")
+            .join("") || "";
+
+        const cleaned = rawText
+          .trim()
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "");
+
+        return JSON.parse(cleaned);
+      }
+
+      const errText = await res.text();
+      lastError = new Error(
+        `Gemini API failed on ${model} (${res.status}): ${errText}`
+      );
+
+      if (!isRetryableGeminiError(res.status, errText)) {
+        throw lastError;
+      }
+
+      if (attempt < 3) {
+        const delayMs = 1500 * 2 ** (attempt - 1);
+        console.warn(
+          `Transient Gemini error (${res.status}) on ${model}; retrying in ${delayMs}ms (attempt ${attempt}/3)...`
+        );
+        await sleep(delayMs);
+      }
+    }
+
+    console.warn(
+      `Model ${model} remained unavailable after retries; trying fallback model if available.`
+    );
   }
 
-  const data = await res.json();
-  const rawText =
-    data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-
-  const cleaned = rawText
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```$/i, "");
-
-  return JSON.parse(cleaned);
+  throw lastError || new Error("Gemini API failed across all configured models.");
 }
 
 async function filterListingsWithGemini(aggregatedText) {
@@ -496,12 +560,22 @@ async function createGmailDraftForListing(accessToken, item, materials) {
 <div style="font-family: Arial, sans-serif; color: #1f2937; max-width: 760px;">
   <div style="background: #f3f4f6; border-left: 4px solid #2563eb; padding: 14px 16px; margin-bottom: 20px;">
     <h2 style="margin: 0 0 8px 0; font-size: 16px; color: #111827;">Application Packet Ready for Your Review</h2>
-    <p style="margin: 4px 0; font-size: 13px;"><strong>Role:</strong> ${escapeHtml(role)} | <strong>Company:</strong> ${escapeHtml(company)}</p>
-    <p style="margin: 4px 0; font-size: 13px;"><strong>Location:</strong> ${escapeHtml(location)} | <strong>Deadline:</strong> ${escapeHtml(deadline)}</p>
-    <p style="margin: 4px 0; font-size: 13px;"><strong>Detected Employer Email:</strong> ${escapeHtml(materials.recipientEmail)}</p>
-    <p style="margin: 4px 0; font-size: 13px;"><strong>Recommended Email Subject:</strong> ${escapeHtml(materials.subject)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Role:</strong> ${escapeHtml(
+      role
+    )} | <strong>Company:</strong> ${escapeHtml(company)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Location:</strong> ${escapeHtml(
+      location
+    )} | <strong>Deadline:</strong> ${escapeHtml(deadline)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Detected Employer Email:</strong> ${escapeHtml(
+      materials.recipientEmail
+    )}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Recommended Email Subject:</strong> ${escapeHtml(
+      materials.subject
+    )}</p>
     <p style="margin: 4px 0; font-size: 13px;"><strong>Job Link:</strong> ${linkHtml}</p>
-    <p style="margin: 4px 0; font-size: 13px;"><strong>Match Notes:</strong> ${escapeHtml(notes)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Match Notes:</strong> ${escapeHtml(
+      notes
+    )}</p>
   </div>
 
   <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">1. Tailored Introduction Letter</h3>
@@ -510,7 +584,9 @@ async function createGmailDraftForListing(accessToken, item, materials) {
   </div>
 
   <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">2. Tailored Resume</h3>
-  <pre style="white-space: pre-wrap; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; background: #fafafa; border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px;">${escapeHtml(materials.resumeMarkdown)}</pre>
+  <pre style="white-space: pre-wrap; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; background: #fafafa; border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px;">${escapeHtml(
+    materials.resumeMarkdown
+  )}</pre>
 </div>`.trim();
 
   const rawMessage = [
@@ -522,18 +598,21 @@ async function createGmailDraftForListing(accessToken, item, materials) {
     htmlBody,
   ].join("\r\n");
 
-  const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      message: {
-        raw: toBase64Url(rawMessage),
+  const res = await fetch(
+    "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
       },
-    }),
-  });
+      body: JSON.stringify({
+        message: {
+          raw: toBase64Url(rawMessage),
+        },
+      }),
+    }
+  );
 
   if (!res.ok) {
     const errText = await res.text();
@@ -633,7 +712,7 @@ async function main() {
   const rawListings = await filterListingsWithGemini(aggregated);
   const listings = rawListings.filter(isBeginnerListing);
   console.log(
-    `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} beginner listing(s).`
+    `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} matching listing(s).`
   );
 
   const draftEnabled = gmailDraftsEnabled();
