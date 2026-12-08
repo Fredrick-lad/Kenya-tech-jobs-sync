@@ -10,6 +10,34 @@ const GMAIL_CLIENT_SECRET = process.env.GMAIL_CLIENT_SECRET;
 const GMAIL_REFRESH_TOKEN = process.env.GMAIL_REFRESH_TOKEN;
 const DRAFT_TO_EMAIL = process.env.DRAFT_TO_EMAIL || "leo707679@gmail.com";
 
+// Grounded candidate profile used by Gemini to tailor resumes & cover letters
+const CANDIDATE_PROFILE = `
+Name: Fredrick Mwangangi
+Location: Nakuru / Machakos, Kenya (Open to on-site, hybrid, and remote roles)
+Email: ${DRAFT_TO_EMAIL}
+GitHub: https://github.com/F1r2e3d4
+
+EDUCATION:
+- Bachelor of Business Information Technology (BBIT), Kabarak University, Nakuru (2022 – Expected Dec 2027)
+- Kenya Certificate of Secondary Education (KCSE), Mukaa Boys High School (2017 – 2021)
+
+EXPERIENCE:
+- ICT Attaché (Industrial Attachment), ICT Authority (ICTA), Nyeri County (Sep 2026 – Nov 2026)
+  * Performed Digital Literacy Programme (DLP) hardware inspection, acceptance, and deployment of laptops and interactive boards across schools in Mathira East, Mathira West, and Nyeri Town.
+  * Diagnosed and resolved office IP-PBX/VoIP telephony issues, LAN/WAN connectivity, and end-user workstation problems.
+  * Documented asset inventories, technical acceptance checklists, and support resolutions.
+
+TECHNICAL SKILLS:
+- Networking & IT Support: LAN/WAN troubleshooting, IP addressing, Wi-Fi configuration, IP-PBX/VoIP telephony, hardware/OS setup (Linux Ubuntu/Fedora & Windows 10/11), end-user technical support.
+- Software & Web Development: JavaScript (ES6+), TypeScript, Python, Java, SQL, HTML5, CSS3, React.js, Next.js, Node.js, Express.js, Bootstrap 5, Tailwind CSS, Capacitor.
+- Databases & Tools: MySQL, MariaDB, PocketBase, Docker, Git/GitHub, GitHub Actions, REST APIs, Notion API, Make.com.
+
+KEY PROJECTS:
+- Clear View (Personal Finance & Envelope Budgeting App): Full-stack web and Android application built with React, TypeScript, Node.js, Express.js, MySQL, and Capacitor with M-Pesa transaction parsing and JWT cookie authentication.
+- Automated Technical Job Aggregation Pipeline: Node.js and GitHub Actions automation integrating Jina Search API, Gemini AI, Notion API, and Gmail OAuth2.
+- Dockerized Inventory CRUD Microservice: Containerized Python Flask and MySQL backend service deployed on Linux.
+`.trim();
+
 const SEARCH_QUERIES = [
   "Kenya IT internship software developer intern entry level junior 2026",
   "Kenya industrial attachment ICT computer science business IT graduate trainee 2026",
@@ -30,7 +58,27 @@ STRICTLY EXCLUDE:
 - Listings requiring 3+ years of experience or heavy prior management/production leadership.
 - Purely non-technical roles without meaningful IT, systems, or network duties.
 
-Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with exactly one top-level key, listings. Each listing must have exactly these keys: company, role, category, location, deadline, link, source, notes. The category value MUST be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time. If the source does not clearly state a category, use Entry-level (or Full-Time if explicitly a full-time junior role). Use N/A for missing values in the other fields. Put a short explanation of why it fits a beginner technical/network/support track in notes. If nothing matches, return {"listings":[]}. Output only the JSON object beginning with { and ending with }; never output Markdown, code fences, commentary, or explanatory text.`;
+Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with exactly one top-level key, listings. Each listing must have exactly these keys: company, role, category, location, deadline, link, source, notes. The category value MUST be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time. If the source does not clearly state a category, use Entry-level (or Full-Time if explicitly a full-time junior role). Use N/A for missing values in the other fields. Put a short explanation of why it fits a beginner technical/network/support track in notes (include any application email address if found in the snippet). If nothing matches, return {"listings":[]}. Output only the JSON object beginning with { and ending with }; never output Markdown, code fences, commentary, or explanatory text.`;
+
+const APPLICATION_SYSTEM_INSTRUCTION = `You are an expert technical career writer tailoring job application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
+
+Using ONLY the verified facts in the Candidate Profile provided, write a tailored introduction (cover) letter and a tailored resume for the given job listing.
+
+STRICT RULES:
+- Never fabricate companies, degrees, certifications, job titles, or years of experience not present in the Candidate Profile.
+- Emphasize the exact overlap between the job listing (e.g., IT support, networking/VoIP, software/web development, systems/data) and the candidate's real experience (ICT Authority attachment, Clear View full-stack app, Linux/Windows administration, GitHub Actions/API automation).
+- Keep the cover letter concise (3-4 short paragraphs, professional, confident, warm, and ready to send).
+- Format the tailored resume cleanly using plain-text / lightweight Markdown headings and bullet points so it is easy to review and copy or export to PDF/DOCX.
+- If an application email address appears in the job notes, extract it into recipientEmail; otherwise set recipientEmail to "N/A".
+
+Return ONLY a single valid JSON object with these exact keys:
+{
+  "subject": "Application for <Role> - Fredrick Mwangangi",
+  "recipientEmail": "string or N/A",
+  "coverLetter": "string (use \\n\\n between paragraphs)",
+  "resumeMarkdown": "string (structured tailored resume)"
+}
+Output only the JSON object beginning with { and ending with }; never output Markdown code fences or extra commentary.`;
 
 const ALLOWED_CATEGORIES = new Set([
   "Internship",
@@ -44,7 +92,8 @@ const ALLOWED_CATEGORIES = new Set([
 const SENIOR_TITLE_REGEX =
   /\b(senior|sr\.?|lead|principal|staff|manager|head of|director|vp|architect)\b/i;
 const HIGH_EXPERIENCE_REGEX = /\b([3-9]|\d{2,})\+?\s*(years?|yrs?)\b/i;
-const ENTRY_EXPERIENCE_REGEX = /\b(0[-–]2|1[-–]2|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level)\b/i;
+const ENTRY_EXPERIENCE_REGEX =
+  /\b(0[-–]2|1[-–]2|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level)\b/i;
 
 function isBeginnerListing(item) {
   const role = String(item.role || "");
@@ -88,6 +137,13 @@ function escapeHtml(value = "") {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function formatTextBlockToHtml(text = "") {
+  return escapeHtml(text)
+    .split(/\n{2,}/)
+    .map((para) => `<p style="margin: 0 0 12px 0; line-height: 1.55;">${para.replace(/\n/g, "<br>")}</p>`)
+    .join("");
 }
 
 function toBase64Url(str) {
@@ -149,7 +205,7 @@ async function searchAllQueriesWithJina(queries, countPerQuery = 8) {
   return sections.join("\n\n==============================\n\n");
 }
 
-async function filterListingsWithGemini(aggregatedText) {
+async function callGeminiJson(systemInstruction, userPrompt) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
     GEMINI_API_KEY
   )}`;
@@ -161,12 +217,12 @@ async function filterListingsWithGemini(aggregatedText) {
     },
     body: JSON.stringify({
       system_instruction: {
-        parts: [{ text: SYSTEM_INSTRUCTION }],
+        parts: [{ text: systemInstruction }],
       },
       contents: [
         {
           role: "user",
-          parts: [{ text: aggregatedText.slice(0, 120000) }],
+          parts: [{ text: userPrompt }],
         },
       ],
       generationConfig: {
@@ -189,8 +245,44 @@ async function filterListingsWithGemini(aggregatedText) {
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "");
 
-  const parsed = JSON.parse(cleaned);
+  return JSON.parse(cleaned);
+}
+
+async function filterListingsWithGemini(aggregatedText) {
+  const parsed = await callGeminiJson(
+    SYSTEM_INSTRUCTION,
+    aggregatedText.slice(0, 120000)
+  );
   return Array.isArray(parsed.listings) ? parsed.listings : [];
+}
+
+async function generateApplicationMaterialsWithGemini(item) {
+  const prompt = [
+    "=== CANDIDATE PROFILE ===",
+    CANDIDATE_PROFILE,
+    "",
+    "=== TARGET JOB LISTING ===",
+    `Role: ${item.role || "N/A"}`,
+    `Company: ${item.company || "N/A"}`,
+    `Category: ${item.category || "N/A"}`,
+    `Location: ${item.location || "N/A"}`,
+    `Deadline: ${item.deadline || "N/A"}`,
+    `Source: ${item.source || "N/A"}`,
+    `Link: ${item.link || "N/A"}`,
+    `Notes / Requirements: ${item.notes || "N/A"}`,
+  ].join("\n");
+
+  const parsed = await callGeminiJson(APPLICATION_SYSTEM_INSTRUCTION, prompt);
+  return {
+    subject:
+      parsed.subject ||
+      `Application for ${item.role || "Technical Role"} - Fredrick Mwangangi`,
+    recipientEmail: parsed.recipientEmail || "N/A",
+    coverLetter:
+      parsed.coverLetter ||
+      `Dear Hiring Team,\n\nI am writing to express my interest in the ${item.role} opportunity at ${item.company}.\n\nKind regards,\nFredrick Mwangangi`,
+    resumeMarkdown: parsed.resumeMarkdown || CANDIDATE_PROFILE,
+  };
 }
 
 function notionHeaders() {
@@ -386,32 +478,44 @@ async function getGmailAccessToken() {
   return data.access_token;
 }
 
-async function createGmailDraftForListing(accessToken, item) {
+async function createGmailDraftForListing(accessToken, item, materials) {
   const role = item.role || "N/A";
   const company = item.company || "N/A";
   const location = item.location || "N/A";
+  const deadline = item.deadline || "N/A";
   const link = item.link || "N/A";
   const notes = item.notes || "N/A";
 
-  const subject = `Application opportunity: ${role} at ${company}`;
-  const safeLink = isValidHttpUrl(link) ? escapeHtml(link) : escapeHtml(link);
+  const draftSubject = `[REVIEW APPLICATION] ${role} at ${company}`;
+  const safeLink = escapeHtml(link);
   const linkHtml = isValidHttpUrl(link)
     ? `<a href="${safeLink}">${safeLink}</a>`
     : safeLink;
 
-  const htmlBody = `<p>Dear Hiring Team,</p><p>I\u2019m interested in the <strong>${escapeHtml(
-    role
-  )}</strong> position at <strong>${escapeHtml(
-    company
-  )}</strong>.</p><p>The role is listed for <strong>${escapeHtml(
-    location
-  )}</strong>. I\u2019m reviewing the opportunity and would be glad to discuss how my technical background could contribute to your team.</p><p>Job listing: ${linkHtml}</p><p>Notes: ${escapeHtml(
-    notes
-  )}</p><p>Kind regards,<br>Leo</p>`;
+  const htmlBody = `
+<div style="font-family: Arial, sans-serif; color: #1f2937; max-width: 760px;">
+  <div style="background: #f3f4f6; border-left: 4px solid #2563eb; padding: 14px 16px; margin-bottom: 20px;">
+    <h2 style="margin: 0 0 8px 0; font-size: 16px; color: #111827;">Application Packet Ready for Your Review</h2>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Role:</strong> ${escapeHtml(role)} | <strong>Company:</strong> ${escapeHtml(company)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Location:</strong> ${escapeHtml(location)} | <strong>Deadline:</strong> ${escapeHtml(deadline)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Detected Employer Email:</strong> ${escapeHtml(materials.recipientEmail)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Recommended Email Subject:</strong> ${escapeHtml(materials.subject)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Job Link:</strong> ${linkHtml}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Match Notes:</strong> ${escapeHtml(notes)}</p>
+  </div>
+
+  <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">1. Tailored Introduction Letter</h3>
+  <div style="margin-bottom: 24px; font-size: 14px;">
+    ${formatTextBlockToHtml(materials.coverLetter)}
+  </div>
+
+  <h3 style="border-bottom: 1px solid #d1d5db; padding-bottom: 6px; color: #111827;">2. Tailored Resume</h3>
+  <pre style="white-space: pre-wrap; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; line-height: 1.5; background: #fafafa; border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px;">${escapeHtml(materials.resumeMarkdown)}</pre>
+</div>`.trim();
 
   const rawMessage = [
     `To: ${DRAFT_TO_EMAIL}`,
-    `Subject: ${subject}`,
+    `Subject: ${draftSubject}`,
     "MIME-Version: 1.0",
     'Content-Type: text/html; charset="UTF-8"',
     "",
@@ -551,8 +655,16 @@ async function main() {
     created += 1;
 
     if (gmailAccessToken) {
-      await createGmailDraftForListing(gmailAccessToken, item);
-      draftsCreated += 1;
+      try {
+        const materials = await generateApplicationMaterialsWithGemini(item);
+        await createGmailDraftForListing(gmailAccessToken, item, materials);
+        draftsCreated += 1;
+      } catch (err) {
+        console.error(
+          `Failed to generate/create Gmail draft for "${item.role}" at "${item.company}":`,
+          err.message
+        );
+      }
     }
   }
 
