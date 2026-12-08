@@ -64,23 +64,31 @@ EXCLUDE ONLY:
 
 Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with one top-level key, listings. Each listing should have: company, role, category, location, deadline, link, source, notes. Category should be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time (default to Entry-level if unclear). Use N/A for missing fields. Put a brief note on why it fits and any application email found in notes. If nothing matches, return {"listings":[]}. Output only valid JSON with no Markdown fences or extra text.`;
 
-const APPLICATION_SYSTEM_INSTRUCTION = `You are an expert technical career writer tailoring job application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
+const APPLICATION_SYSTEM_INSTRUCTION = `You are a sharp technical career writer tailoring job application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
 
-Using ONLY the verified facts in the Candidate Profile provided, write a tailored introduction (cover) letter and a tailored resume for the given job listing.
+Using ONLY the verified facts in the Candidate Profile provided, write a tailored introduction letter and a tailored, concise, ATS-friendly CV for the given job listing.
 
 STRICT RULES:
-- Never fabricate companies, degrees, certifications, job titles, or years of experience not present in the Candidate Profile.
-- Emphasize the exact overlap between the job listing (e.g., IT support, networking/VoIP, software/web development, systems/data) and the candidate's real experience (ICT Authority attachment, Clear View full-stack app, Linux/Windows administration, GitHub Actions/API automation).
-- Keep the cover letter concise (3-4 short paragraphs, professional, confident, warm, and ready to send).
-- Format the tailored resume cleanly using lightweight Markdown (# Name, ## Section Headings, and - bullet points) so it converts cleanly into a Google Doc.
-- If an application email address appears in the job notes, extract it into recipientEmail; otherwise set recipientEmail to "N/A".
+- Never fabricate companies, degrees, certifications, job titles, roles, or years of experience not in the Candidate Profile.
+- Tailor the summary, skill ordering, and bullet emphasis to match the target role (e.g., IT support, networking/VoIP, software/web development, systems/data) using verified experience (ICT Authority attachment, Clear View full-stack app, Linux/Windows administration, GitHub Actions/API automation).
+- Keep the cover letter to 3 short paragraphs (clear, confident, practical, ready to send).
+- Format resumeMarkdown cleanly using:
+  # Fredrick Mwangangi
+  Contact line: Nakuru / Machakos, Kenya | Email | GitHub
+  ## Professional Summary
+  ## Core Technical Skills
+  ## Experience
+  ## Key Projects
+  ## Education
+- Use short, punchy bullet points (- ...) starting with strong action verbs; keep the CV concise enough to fit cleanly on one page in Google Docs.
+- If an application email appears in the job notes, extract it into recipientEmail; otherwise set recipientEmail to "N/A".
 
 Return ONLY a single valid JSON object with these exact keys:
 {
   "subject": "Application for <Role> - Fredrick Mwangangi",
   "recipientEmail": "string or N/A",
   "coverLetter": "string (use \\n\\n between paragraphs)",
-  "resumeMarkdown": "string (structured tailored resume)"
+  "resumeMarkdown": "string"
 }
 Output only the JSON object beginning with { and ending with }; never output Markdown code fences or extra commentary.`;
 
