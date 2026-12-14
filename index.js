@@ -17,7 +17,7 @@ const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"];
 // Grounded candidate profile used by Gemini to tailor resumes & cover letters
 const CANDIDATE_PROFILE = `
 Name: Fredrick Mwangangi
-Location: Nakuru / Machakos, Kenya (Open to on-site, hybrid, and remote roles)
+Location: Nakuru / Machakos, Kenya (Available for Global Remote Contracts & Kenyan On-site/Hybrid Roles)
 Email: ${DRAFT_TO_EMAIL}
 GitHub: https://github.com/Fredrick-lad
 
@@ -27,50 +27,81 @@ EDUCATION:
 
 EXPERIENCE:
 - ICT Attaché (Industrial Attachment), ICT Authority (ICTA), Nyeri County (Sep 2026 – Nov 2026)
-  - Performed Digital Literacy Programme (DLP) hardware inspection, acceptance, and deployment of laptops and interactive boards across schools in Mathira East, Mathira West, and Nyeri Town.
+  - Executed structured hardware/software quality inspections, technical acceptance testing, and deployment of laptops and interactive boards across schools in Mathira East, Mathira West, and Nyeri Town under the Digital Literacy Programme (DLP).
   - Diagnosed and resolved office IP-PBX/VoIP telephony issues, LAN/WAN connectivity, and end-user workstation problems.
-  - Documented asset inventories, technical acceptance checklists, and support resolutions.
+  - Authored clear, standardized technical acceptance checklists, asset inventories, and defect/resolution logs.
 
-TECHNICAL SKILLS:
-- Networking & IT Support: LAN/WAN troubleshooting, IP addressing, Wi-Fi configuration, IP-PBX/VoIP telephony, hardware/OS setup (Linux Ubuntu/Fedora & Windows 10/11), end-user technical support.
+TECHNICAL & ANALYTICAL SKILLS:
+- AI & Technical Evaluation: LLM response & code evaluation, rubric-based quality assurance, visual/UI consistency inspection, structured defect reporting, technical prompt/edge-case testing, English technical writing.
 - Software & Web Development: JavaScript (ES6+), TypeScript, Python, Java, SQL, HTML5, CSS3, React.js, Next.js, Node.js, Express.js, Bootstrap 5, Tailwind CSS, Capacitor.
-- Databases & Tools: MySQL, MariaDB, PocketBase, Docker, Git/GitHub, GitHub Actions, REST APIs, Notion API, Make.com.
+- Databases, Cloud & Automation: MySQL, MariaDB, PocketBase, Docker, Git/GitHub, GitHub Actions, REST APIs, Gemini API, Notion API, Make.com.
+- Networking & IT Support: LAN/WAN troubleshooting, IP addressing, Wi-Fi configuration, IP-PBX/VoIP telephony, Linux (Ubuntu/Fedora) & Windows 10/11 administration.
 
 KEY PROJECTS:
+- Automated Technical Job & AI Evaluation Pipeline: Built a Node.js and GitHub Actions automation integrating Jina Search API, Gemini structured JSON evaluation, Notion API, and Gmail/Drive OAuth2.
 - Clear View (Personal Finance & Envelope Budgeting App): Full-stack web and Android application built with React, TypeScript, Node.js, Express.js, MySQL, and Capacitor with M-Pesa transaction parsing and JWT cookie authentication.
-- Automated Technical Job Aggregation Pipeline: Node.js and GitHub Actions automation integrating Jina Search API, Gemini AI, Notion API, and Gmail OAuth2.
 - Dockerized Inventory CRUD Microservice: Containerized Python Flask and MySQL backend service deployed on Linux.
 `.trim();
 
 const SEARCH_QUERIES = [
+  // Track 1: Kenyan Entry-Level, Internships & Industrial Attachments
   "Kenya IT internship software developer intern entry level junior 2026",
   "Kenya industrial attachment ICT computer science business IT graduate trainee 2026",
   "Kenya IT support helpdesk technician intern attachment networking LAN WAN 2026",
-  "junior network technician IT support specialist entry level remote Kenya",
   "junior software engineer frontend backend data analyst intern remote Kenya",
+
+  // Track 2: Global Remote AI Training, LLM/Code Evaluation & Data Annotation Contracts
+  'site:micro1.ai/jobs ("AI Trainer" OR "Evaluator" OR "Coding" OR "Generalist" OR "Software") "Global" OR "Remote"',
+  '("AI Trainer" OR "Visual Evaluator" OR "RLHF" OR "AI Data Trainer") ("Global" OR "Worldwide" OR "Kenya") remote contractor',
+  '("Coding AI Trainer" OR "AI Code Evaluator" OR "LLM Evaluator" OR "Software Engineering" AI trainer) ("Global" OR "Worldwide" OR "Remote")',
+  '(site:outlier.ai OR site:dataannotation.tech OR site:mindrift.ai OR site:alignerr.com OR site:mercor.com) ("Coding" OR "Generalist" OR "Evaluator" OR "Software" OR "IT") remote',
 ];
 
-const SYSTEM_INSTRUCTION = `You are a practical technical-job filter for a candidate in Kenya (including remote roles open to Kenya) with skills in software/web/app development, business systems/data, office networks (LAN/WAN, IP addressing, Wi-Fi, IP telephony, hardware setup), and IT/technical support.
+const SYSTEM_INSTRUCTION = `You are a practical technical-job and remote-contract filter for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate based in Kenya with skills in software/web/app development (JavaScript, TypeScript, Python, Java, SQL, React, Node.js), AI/LLM/visual/code evaluation, data/systems analysis, office networking (LAN/WAN, VoIP), and IT support.
 
 INCLUDE:
-- Internships, industrial attachments, graduate trainee programs, and entry-level, junior, associate, or assistant technical roles.
-- Roles in IT support, help desk, desktop/hardware setup, networking/systems/database/data, QA/testing, automation, and software/web/app development—even if experience requirements aren't explicitly stated or are modest (around 0–3 years).
-- Keep borderline early-career or general tech roles rather than over-filtering them out.
+1. Traditional Early-Career Tech Roles (Kenya or Remote open to Kenya):
+   - Internships, industrial attachments, graduate trainee programs, and entry-level, junior, associate, or assistant roles in IT support, help desk, networking, databases/data, QA/testing, automation, and software/web development (0–3 years experience).
+2. AI Training, Evaluation & Annotation Contracts (MUST be Global, Worldwide, EMEA/Africa, or explicitly open to Kenya):
+   - Generalist AI Trainer, Visual/Image Content Evaluator, Multimodal Evaluator, Data Annotator, Quality Rater, Prompt/Response Evaluator.
+   - Coding / Software Engineering / Python / JavaScript / SQL / IT Support AI Trainers & Model Evaluators (even if listed as "Contractor", "Part-time", or "Freelance" with hourly rates).
 
-EXCLUDE ONLY:
-- Clear senior, lead, principal, staff, manager, head of department, director, or VP roles.
-- Roles explicitly asking for 4+ or 5+ years of experience without entry/junior/trainee/intern/attachment framing.
-- Completely non-technical roles with no IT, systems, data, network, or software relevance.
+EXCLUDE STRICTLY:
+1. Geo-Locked Roles Not Open to Kenya:
+   - Any listing stating "United States only", "US only", "Must be based in the US", "UK only", "Canada only", "EU only", or requiring US/UK/EU residency or work authorization.
+2. Specialized Non-IT Domain Locks:
+   - AI Trainer or specialist roles requiring degrees/expertise in Physics, Chemistry, Physical Sciences, Biology, Medicine/Healthcare (MD/RN), Law (JD), Accounting/CPA, or PhD-only academic research.
+3. Senior / Management Locks:
+   - Clear senior, lead, principal, staff, manager, head of department, director, or VP roles, or traditional roles explicitly demanding 4+ years of experience.
+4. Non-technical sales, marketing, or customer-call-center roles with no IT, data, software, or AI-evaluation relevance.
 
-Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with one top-level key, listings. Each listing should have: company, role, category, location, deadline, link, source, notes. Category should be one of: Internship, Industrial attachment, Graduate trainee, Entry-level, Contract, or Full-Time (default to Entry-level if unclear). Use N/A for missing fields. Put a brief note on why it fits and any application email found in notes. If nothing matches, return {"listings":[]}. Output only valid JSON with no Markdown fences or extra text.`;
+Use only jobs present in the input. Do not invent listings or URLs. Return one JSON object with one top-level key: "listings".
+Each listing object MUST have:
+- company (string)
+- role (string)
+- category (one of: "AI Trainer / Evaluator", "Internship", "Industrial attachment", "Graduate trainee", "Entry-level", "Contract", "Full-Time")
+- location (string, e.g., "Global, Fully Remote" or "Nairobi, Kenya")
+- compensation (string, e.g., "$21 - $45/hr" or "N/A")
+- deadline (string or "N/A")
+- link (string)
+- source (string, e.g., "micro1", "LinkedIn", "MyJobMag")
+- notes (string: include why it fits, key requirements, remote eligibility confirmation, and any application email found)
 
-const APPLICATION_SYSTEM_INSTRUCTION = `You are a sharp technical career writer tailoring job application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
+If nothing matches, return {"listings":[]}. Output only valid JSON with no Markdown fences or extra text.`;
 
-Using ONLY the verified facts in the Candidate Profile provided, write a tailored introduction letter and a tailored, concise, ATS-friendly CV for the given job listing.
+const APPLICATION_SYSTEM_INSTRUCTION = `You are a sharp technical career writer tailoring job and contract application materials for Fredrick Mwangangi, a Business Information Technology (BBIT) candidate in Kenya.
+
+Using ONLY the verified facts in the Candidate Profile provided, write a tailored introduction letter and a tailored, concise, ATS-friendly CV for the given opportunity.
+
+ROLE-ADAPTATION STRATEGY:
+- If the role is an **AI Trainer, Visual Evaluator, LLM Evaluator, or Data/Code Annotation Contract**:
+  - Emphasize analytical precision, attention to visual/textual detail, structured rubric adherence, experience inspecting hardware/UI/software defects at the ICT Authority, building automated LLM evaluation pipelines (Gemini API + Jina), and strong written English communication.
+  - Frame the cover letter around reliability, fast guideline adoption, reproducible edge-case testing, and remote self-management.
+- If the role is **Software/Web Development, IT Support, Networking, or Data/Systems**:
+  - Emphasize full-stack builds (Clear View React/Node/MySQL/Capacitor app, Dockerized Python/MySQL microservice) and hands-on ICT Authority enterprise support (DLP hardware deployment, LAN/WAN, IP-PBX/VoIP, Linux/Windows).
 
 STRICT RULES:
-- Never fabricate companies, degrees, certifications, job titles, roles, or years of experience not in the Candidate Profile.
-- Tailor the summary, skill ordering, and bullet emphasis to match the target role (e.g., IT support, networking/VoIP, software/web development, systems/data) using verified experience (ICT Authority attachment, Clear View full-stack app, Linux/Windows administration, GitHub Actions/API automation).
+- Never fabricate companies, degrees, certifications, paid AI-training jobs, or years of experience not in the Candidate Profile.
 - Keep the cover letter to 3 short paragraphs (clear, confident, practical, ready to send).
 - Format resumeMarkdown cleanly using:
   # Fredrick Mwangangi
@@ -93,6 +124,7 @@ Return ONLY a single valid JSON object with these exact keys:
 Output only the JSON object beginning with { and ending with }; never output Markdown code fences or extra commentary.`;
 
 const ALLOWED_CATEGORIES = new Set([
+  "AI Trainer / Evaluator",
   "Internship",
   "Industrial attachment",
   "Graduate trainee",
@@ -105,17 +137,35 @@ const SENIOR_TITLE_REGEX =
   /\b(sr\.?|principal|staff|head of|director|vp|vice president|chief|architect)\b/i;
 const STRICT_SENIOR_OR_MANAGER_REGEX = /\b(senior|manager|lead)\b/i;
 const JUNIOR_OVERRIDE_REGEX =
-  /\b(junior|jr\.?|intern|internship|attachment|trainee|graduate|entry[- ]level|assistant|associate)\b/i;
+  /\b(junior|jr\.?|intern|internship|attachment|trainee|graduate|entry[- ]level|assistant|associate|evaluator|annotator)\b/i;
 const HIGH_EXPERIENCE_REGEX = /\b([4-9]|\d{2,})\+?\s*(years?|yrs?)\b/i;
 const ENTRY_EXPERIENCE_REGEX =
-  /\b(0[-–]3|1[-–]3|2[-–]3|no experience|fresh graduate|intern|attachment|trainee|junior|entry[- ]level|assistant|associate)\b/i;
+  /\b(0[-–]3|1[-–]3|2[-–]3|no experience|prior ai experience is not required|fresh graduate|intern|attachment|trainee|junior|entry[- ]level|assistant|associate)\b/i;
 
-function isBeginnerListing(item) {
+// Hard safety guards against US-only locks and non-IT PhD/domain locks
+const GEO_RESTRICTED_REGEX =
+  /\b(united states only|us only|u\.s\. only|must be based in the united states|must reside in the us|uk only|united kingdom only|canada only|europe only|eu only|us citizens only)\b/i;
+const EXCLUDED_DOMAIN_REGEX =
+  /\b(physical sciences?|physics|astrophysics|cosmology|chemistry|materials science|biology|medical|physician|nurse|healthcare|legal|lawyer|attorney|juris doctor|phd required)\b/i;
+
+function isEligibleListing(item) {
   const role = String(item.role || "");
   const notes = String(item.notes || "");
+  const location = String(item.location || "");
   const category = String(item.category || "");
-  const combined = `${role} ${category} ${notes}`;
+  const combined = `${role} ${category} ${location} ${notes}`;
 
+  // 1. Block geo-restricted roles (e.g., "Remote, United States only")
+  if (GEO_RESTRICTED_REGEX.test(combined)) {
+    return false;
+  }
+
+  // 2. Block specialized non-IT domain roles (e.g., "AI Trainer (Physical Sciences)")
+  if (EXCLUDED_DOMAIN_REGEX.test(role) || EXCLUDED_DOMAIN_REGEX.test(notes)) {
+    return false;
+  }
+
+  // 3. Block senior/executive leadership titles
   if (SENIOR_TITLE_REGEX.test(role)) {
     return false;
   }
@@ -127,6 +177,7 @@ function isBeginnerListing(item) {
     return false;
   }
 
+  // 4. Block 4+ years experience unless framed as entry/trainer/junior
   if (
     HIGH_EXPERIENCE_REGEX.test(combined) &&
     !ENTRY_EXPERIENCE_REGEX.test(combined)
@@ -315,7 +366,7 @@ async function searchJobsWithJina(query, count = 8) {
           item.title ? `### ${item.title}` : "",
           item.url ? `URL: ${item.url}` : "",
           item.description || "",
-          item.content ? item.content.slice(0, 1500) : "",
+          item.content ? item.content.slice(0, 2000) : "",
         ]
           .filter(Boolean)
           .join("\n")
@@ -413,7 +464,7 @@ async function callGeminiJson(systemInstruction, userPrompt) {
 async function filterListingsWithGemini(aggregatedText) {
   const parsed = await callGeminiJson(
     SYSTEM_INSTRUCTION,
-    aggregatedText.slice(0, 120000)
+    aggregatedText.slice(0, 140000)
   );
   return Array.isArray(parsed.listings) ? parsed.listings : [];
 }
@@ -423,11 +474,12 @@ async function generateApplicationMaterialsWithGemini(item) {
     "=== CANDIDATE PROFILE ===",
     CANDIDATE_PROFILE,
     "",
-    "=== TARGET JOB LISTING ===",
+    "=== TARGET JOB / CONTRACT LISTING ===",
     `Role: ${item.role || "N/A"}`,
     `Company: ${item.company || "N/A"}`,
     `Category: ${item.category || "N/A"}`,
     `Location: ${item.location || "N/A"}`,
+    `Compensation: ${item.compensation || "N/A"}`,
     `Deadline: ${item.deadline || "N/A"}`,
     `Source: ${item.source || "N/A"}`,
     `Link: ${item.link || "N/A"}`,
@@ -527,8 +579,10 @@ async function createNotionJobPage(item) {
   const company = item.company || "N/A";
   const category = normalizeCategory(item.category);
   const location = item.location || "N/A";
+  const compensation = item.compensation || "N/A";
   const link = item.link || "N/A";
   const notes = [
+    compensation !== "N/A" ? `Pay: ${compensation}` : "",
     item.notes || "N/A",
     item.source && item.source !== "N/A" ? `Source: ${item.source}` : "",
     item.deadline && item.deadline !== "N/A" ? `Deadline: ${item.deadline}` : "",
@@ -560,6 +614,12 @@ async function createNotionJobPage(item) {
   } else if (schema.Category?.type === "rich_text") {
     properties.Category = {
       rich_text: [{ text: { content: category } }],
+    };
+  }
+
+  if (schema.Compensation?.type === "rich_text") {
+    properties.Compensation = {
+      rich_text: [{ text: { content: String(compensation).slice(0, 2000) } }],
     };
   }
 
@@ -701,7 +761,9 @@ async function uploadCvToGoogleDrive(accessToken, item, resumeMarkdown) {
 async function createGmailDraftForListing(accessToken, item, materials, driveFile) {
   const role = item.role || "N/A";
   const company = item.company || "N/A";
+  const category = item.category || "N/A";
   const location = item.location || "N/A";
+  const compensation = item.compensation || "N/A";
   const deadline = item.deadline || "N/A";
   const link = item.link || "N/A";
   const notes = item.notes || "N/A";
@@ -727,6 +789,9 @@ async function createGmailDraftForListing(accessToken, item, materials, driveFil
     <p style="margin: 4px 0; font-size: 13px;"><strong>Role:</strong> ${escapeHtml(
       role
     )} | <strong>Company:</strong> ${escapeHtml(company)}</p>
+    <p style="margin: 4px 0; font-size: 13px;"><strong>Category:</strong> ${escapeHtml(
+      category
+    )} | <strong>Compensation:</strong> ${escapeHtml(compensation)}</p>
     <p style="margin: 4px 0; font-size: 13px;"><strong>Location:</strong> ${escapeHtml(
       location
     )} | <strong>Deadline:</strong> ${escapeHtml(deadline)}</p>
@@ -805,6 +870,7 @@ async function ensureDatabaseSchema(databaseId) {
     propertiesPatch.Category = {
       select: {
         options: [
+          { name: "AI Trainer / Evaluator", color: "pink" },
           { name: "Internship", color: "blue" },
           { name: "Industrial attachment", color: "purple" },
           { name: "Graduate trainee", color: "green" },
@@ -814,6 +880,10 @@ async function ensureDatabaseSchema(databaseId) {
         ],
       },
     };
+  }
+
+  if (!schema.Compensation) {
+    propertiesPatch.Compensation = { rich_text: {} };
   }
 
   if (!schema.Status) {
@@ -829,7 +899,7 @@ async function ensureDatabaseSchema(databaseId) {
   }
 
   if (!schema["Unique Key"]) {
-    properties["Unique Key"] = { rich_text: {} };
+    propertiesPatch["Unique Key"] = { rich_text: {} };
   }
 
   if (!schema.Location) {
@@ -876,9 +946,9 @@ async function main() {
   }
 
   const rawListings = await filterListingsWithGemini(aggregated);
-  const listings = rawListings.filter(isBeginnerListing);
+  const listings = rawListings.filter(isEligibleListing);
   console.log(
-    `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} matching listing(s).`
+    `Gemini returned ${rawListings.length} listing(s); kept ${listings.length} eligible listing(s).`
   );
 
   const oauthEnabled = googleOAuthEnabled();
