@@ -1,9 +1,12 @@
 {
   "name": "kenya-tech-jobs-sync",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "start": "node index.js"
+    "start": "node src/index.js",
+    "recheck": "node src/recheck.js",
+    "test": "node --test"
   }
 }
