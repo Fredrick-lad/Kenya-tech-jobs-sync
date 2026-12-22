@@ -2,7 +2,6 @@ const num = (v, fallback) =>
   v !== undefined && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : fallback;
 
 export const env = {
-  JINA_API_KEY: process.env.JINA_API_KEY,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
   NOTION_TOKEN: process.env.NOTION_TOKEN,
   NOTION_DATABASE_ID: process.env.NOTION_DATABASE_ID,
@@ -12,6 +11,8 @@ export const env = {
   DRAFT_TO_EMAIL: process.env.DRAFT_TO_EMAIL || "",
   DRIVE_FOLDER_ID: process.env.DRIVE_FOLDER_ID || "",
 };
+
+const list = (value) => (value || "").split(",").map((s) => s.trim()).filter(Boolean);
 
 export const googleEnabled = () =>
   Boolean(
@@ -34,7 +35,6 @@ export const SETTINGS = {
   maxMaterialsPerRun: num(process.env.MAX_MATERIALS_PER_RUN, 5),
   maxPostingAgeDays: num(process.env.MAX_POSTING_AGE_DAYS, 45),
   allowFullTime: process.env.ALLOW_FULL_TIME === "true",
-  jinaResultsPerQuery: num(process.env.JINA_RESULTS_PER_QUERY, 8),
 };
 
 // ---- Target categories. Order = priority (earlier = ranked first) ----
@@ -82,37 +82,13 @@ export const CATEGORIES = [
 export const CATEGORY_NAMES = CATEGORIES.map((c) => c.name);
 
 // ---- Sources ----
-const YEAR = new Date().getFullYear();
-
-const AI_PLATFORM_SITES = [
-  "micro1.ai", "outlier.ai", "dataannotation.tech", "mindrift.ai", "alignerr.com",
-  "mercor.com", "toloka.ai", "telusinternational.ai", "appen.com", "oneforma.com",
-  "welocalize.com", "rws.com",
-];
-const KENYA_BOARD_SITES = ["brightermonday.co.ke", "myjobmag.co.ke", "fuzu.com"];
-const AI_TERMS = '("AI Trainer" OR "AI Evaluator" OR "Annotator" OR "Rater" OR "RLHF" OR "Data Labeling")';
-const BOARD_TERMS =
-  '("Data Entry" OR "AI Trainer" OR "Data Annotator" OR "QA Tester" OR "Technical Writer" OR "Virtual Assistant")';
-
-// One small query per site works far better than one giant OR-query.
-export const SEARCH_QUERIES = [
-  ...AI_PLATFORM_SITES.map((site) => ({ label: site, q: `site:${site} ${AI_TERMS} remote` })),
-  ...KENYA_BOARD_SITES.map((site) => ({ label: site, q: `site:${site} ${BOARD_TERMS} remote` })),
-  { label: "web: AI training", q: `("AI Trainer" OR "LLM Evaluator" OR "RLHF") remote contractor Worldwide OR Kenya ${YEAR}` },
-  { label: "web: coding AI", q: `("Coding AI Trainer" OR "Python AI Trainer" OR "AI Code Reviewer") remote Worldwide ${YEAR}` },
-  { label: "web: QA", q: `("QA Tester" OR "Software Tester" OR "Bug Bounty Triage") remote contract Worldwide OR Africa ${YEAR}` },
-  { label: "web: junior dev", q: `("Junior Developer" OR "Junior React Developer" OR "Junior Node.js Developer") remote contract Worldwide OR Africa ${YEAR}` },
-  { label: "web: tech writing", q: `("Technical Writer" OR "Documentation Writer") remote contract entry level Worldwide OR Africa ${YEAR}` },
-  { label: "web: VA / data entry", q: `("Virtual Assistant" OR "Data Entry") remote contract Worldwide OR Kenya ${YEAR}` },
-];
-
 // Add company board slugs here to pull live, authoritative listings.
 // Greenhouse: boards.greenhouse.io/<slug>   Lever: jobs.lever.co/<slug>   Ashby: jobs.ashbyhq.com/<slug>
 // A wrong slug just logs a warning; it never breaks the run.
 export const ATS_BOARDS = {
-  greenhouse: [],
-  lever: [],
-  ashby: [],
+  greenhouse: list(process.env.GREENHOUSE_BOARDS),
+  lever: list(process.env.LEVER_BOARDS),
+  ashby: list(process.env.ASHBY_BOARDS),
 };
 
 export const WWR_FEEDS = [

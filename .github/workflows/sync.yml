@@ -29,7 +29,6 @@ jobs:
       - name: Find new opportunities
         run: node src/index.js
         env:
-          JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
@@ -39,3 +38,6 @@ jobs:
           DRAFT_TO_EMAIL: ${{ secrets.DRAFT_TO_EMAIL }}
           DRIVE_FOLDER_ID: ${{ secrets.DRIVE_FOLDER_ID }}
           CANDIDATE_PROFILE: ${{ secrets.CANDIDATE_PROFILE }}
+          GREENHOUSE_BOARDS: ${{ vars.GREENHOUSE_BOARDS }}
+          LEVER_BOARDS: ${{ vars.LEVER_BOARDS }}
+          ASHBY_BOARDS: ${{ vars.ASHBY_BOARDS }}

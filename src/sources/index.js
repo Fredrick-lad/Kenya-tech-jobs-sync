@@ -1,7 +1,5 @@
-import { SEARCH_QUERIES } from "../config.js";
-import { fetchRemotive, fetchRemoteOK, fetchWWR } from "./feeds.js";
+import { fetchRemotive, fetchRemoteOK, fetchWWR, fetchJobicy, fetchHimalayas } from "./feeds.js";
 import { fetchAllAts } from "./ats.js";
-import { searchAll } from "./search.js";
 
 // Every source is isolated: one failure never stops the run.
 export async function gatherCandidates() {
@@ -9,8 +7,9 @@ export async function gatherCandidates() {
     ["Remotive", fetchRemotive],
     ["RemoteOK", fetchRemoteOK],
     ["WeWorkRemotely", fetchWWR],
+    ["Jobicy", fetchJobicy],
+    ["Himalayas", fetchHimalayas],
     ["ATS boards", fetchAllAts],
-    ["Jina search", () => searchAll(SEARCH_QUERIES)],
   ];
 
   const all = [];
