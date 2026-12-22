@@ -2,6 +2,7 @@ const num = (v, fallback) =>
   v !== undefined && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : fallback;
 
 export const env = {
+  FIRECRAWL_API_KEY: process.env.FIRECRAWL_API_KEY,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
   NOTION_TOKEN: process.env.NOTION_TOKEN,
   NOTION_DATABASE_ID: process.env.NOTION_DATABASE_ID,
@@ -11,8 +12,6 @@ export const env = {
   DRAFT_TO_EMAIL: process.env.DRAFT_TO_EMAIL || "",
   DRIVE_FOLDER_ID: process.env.DRIVE_FOLDER_ID || "",
 };
-
-const list = (value) => (value || "").split(",").map((s) => s.trim()).filter(Boolean);
 
 export const googleEnabled = () =>
   Boolean(
@@ -81,15 +80,13 @@ export const CATEGORIES = [
 ];
 export const CATEGORY_NAMES = CATEGORIES.map((c) => c.name);
 
-// ---- Sources ----
-// Add company board slugs here to pull live, authoritative listings.
-// Greenhouse: boards.greenhouse.io/<slug>   Lever: jobs.lever.co/<slug>   Ashby: jobs.ashbyhq.com/<slug>
-// A wrong slug just logs a warning; it never breaks the run.
-export const ATS_BOARDS = {
-  greenhouse: list(process.env.GREENHOUSE_BOARDS),
-  lever: list(process.env.LEVER_BOARDS),
-  ashby: list(process.env.ASHBY_BOARDS),
-};
+// ---- Firecrawl web searches ----
+export const FIRECRAWL_SEARCHES = [
+  { label: "AI training / annotation", query: 'remote AI trainer evaluator annotator rater jobs Kenya worldwide contract' },
+  { label: "junior development", query: 'remote junior developer software engineering contract jobs Africa Kenya entry level' },
+  { label: "QA / technical writing", query: 'remote contract QA tester technical writer jobs Africa Kenya entry level' },
+  { label: "support / data / operations", query: 'remote virtual assistant data entry customer support contract jobs Kenya worldwide' },
+];
 
 export const WWR_FEEDS = [
   "remote-programming-jobs",

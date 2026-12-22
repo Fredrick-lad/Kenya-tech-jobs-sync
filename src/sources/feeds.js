@@ -44,47 +44,6 @@ export async function fetchRemoteOK() {
     }));
 }
 
-// Public remote-job APIs; both work without credentials and return structured listings.
-export async function fetchJobicy() {
-  const url = new URL("https://jobicy.com/api/jobs");
-  url.searchParams.set("count", "50");
-  const res = await fetchWithTimeout(url.toString(), { headers: { Accept: "application/json", "User-Agent": UA } });
-  if (!res.ok) throw new Error(`Jobicy ${res.status}`);
-  const data = await res.json();
-  return (data.jobs || []).map((j) => ({
-    title: j.jobTitle,
-    company: j.companyName || "",
-    url: j.url,
-    location: j.jobGeo || "",
-    postedISO: toISODate(j.pubDate),
-    description: stripHtml(j.jobDescription || j.jobExcerpt || "").slice(0, 3000),
-    salary: [j.salaryMin, j.salaryMax].filter(Boolean).join(" - ") || "",
-    source: "Jobicy",
-    sourceType: "public-api",
-    authoritative: false,
-  })).filter((j) => j.title && j.url);
-}
-
-export async function fetchHimalayas() {
-  const url = new URL("https://himalayas.app/jobs/api");
-  url.searchParams.set("limit", "20");
-  const res = await fetchWithTimeout(url.toString(), { headers: { Accept: "application/json", "User-Agent": UA } });
-  if (!res.ok) throw new Error(`Himalayas ${res.status}`);
-  const data = await res.json();
-  return (data.jobs || []).map((j) => ({
-    title: j.title,
-    company: j.companyName || "",
-    url: j.applicationLink || j.url,
-    location: [j.location, j.locationRestrictions, j.timezoneRestrictions].flat().filter(Boolean).join(" / "),
-    postedISO: toISODate(j.pubDate ? new Date(j.pubDate * 1000).toISOString() : ""),
-    description: stripHtml(j.description || "").slice(0, 3000),
-    salary: [j.currency, j.minSalary, j.maxSalary].filter(Boolean).join(" "),
-    source: "Himalayas",
-    sourceType: "public-api",
-    authoritative: false,
-  })).filter((j) => j.title && j.url);
-}
-
 function xmlTag(block, tag) {
   const m = block.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`, "i"));
   return m ? m[1].replace(/^<!\[CDATA\[|\]\]>$/g, "").trim() : "";
