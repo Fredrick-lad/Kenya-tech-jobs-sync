@@ -23,7 +23,7 @@ CORE EVALUATION & DATA SKILLS:
 - Programming & Technical Stack: JavaScript (ES6+), TypeScript, Python, Java, SQL, HTML5, CSS3, React.js, Node.js, Express.js, MySQL, MariaDB, PocketBase, Docker, Git/GitHub, GitHub Actions, REST APIs, Gemini API, Notion API.
 
 KEY PROJECTS:
-- Automated Job & AI Evaluation Pipeline: Built a Node.js and GitHub Actions workflow integrating Jina Search API, Gemini structured JSON filtering/scoring, Notion API database syncing, and Gmail/Drive OAuth2.
+- Automated Job & AI Evaluation Pipeline: Built a Node.js and GitHub Actions workflow integrating public job feeds, company ATS APIs, Gemini structured JSON filtering/scoring, Notion API database syncing, and Gmail/Drive OAuth2.
 - Clear View (Personal Finance & Envelope Budgeting App): Full-stack web and Android application built with React, TypeScript, Node.js, Express.js, MySQL, and Capacitor featuring automated M-Pesa SMS/transaction parsing and structured ledger records.
 - Dockerized Inventory CRUD Microservice: Containerized Python Flask and MySQL backend service for structured inventory record entry and validation.
 `.trim();

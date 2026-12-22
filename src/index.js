@@ -10,7 +10,7 @@ import * as notion from "./notion.js";
 import * as google from "./google.js";
 
 function assertEnv() {
-  const missing = ["JINA_API_KEY", "GEMINI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID"].filter(
+  const missing = ["GEMINI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID"].filter(
     (k) => !env[k]
   );
   if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -48,10 +48,10 @@ async function main() {
   );
   const shortlist = candidates.slice(0, SETTINGS.maxCandidates);
 
-  // 4. Verify search-sourced links are still live (feeds/ATS are already live data).
+  // 4. Verify aggregator listings against their original page; feeds and ATS provide current listings.
   const open = [];
   for (const c of shortlist) {
-    if (c.sourceType === "search") {
+    if (c.sourceType === "public-api") {
       const v = await verifyCandidate(c);
       if (!v.open) {
         stats.closed += 1;
