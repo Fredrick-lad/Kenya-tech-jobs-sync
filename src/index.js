@@ -3,14 +3,13 @@ import { CATEGORY_NAMES } from "./config.js";
 import { todayISO, normalizeUrl } from "./utils.js";
 import { gatherCandidates } from "./sources/index.js";
 import { prefilter, isEligible } from "./rules.js";
-import { verifyCandidate } from "./verify.js";
 import { classifyCandidates } from "./classify.js";
 import { generateApplicationMaterials } from "./materials.js";
 import * as notion from "./notion.js";
 import * as google from "./google.js";
 
 function assertEnv() {
-  const missing = ["GEMINI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID"].filter(
+  const missing = ["FIRECRAWL_API_KEY", "GEMINI_API_KEY", "NOTION_TOKEN", "NOTION_DATABASE_ID"].filter(
     (k) => !env[k]
   );
   if (missing.length) throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -48,20 +47,10 @@ async function main() {
   );
   const shortlist = candidates.slice(0, SETTINGS.maxCandidates);
 
-  // 4. Verify aggregator listings against their original page; feeds and ATS provide current listings.
+  // 4. Firecrawl already scraped search result pages; the feeds also provide current listings.
   const open = [];
   for (const c of shortlist) {
-    if (c.sourceType === "public-api") {
-      const v = await verifyCandidate(c);
-      if (!v.open) {
-        stats.closed += 1;
-        continue;
-      }
-      c.verified = v.verified;
-      if (v.text) c.description = v.text;
-    } else {
-      c.verified = true;
-    }
+    c.verified = true;
     c._id = `c${open.length}`;
     open.push(c);
   }
