@@ -88,8 +88,16 @@ async function main() {
   accepted.sort((a, b) => b.score - a.score);
 
   // 6. Save to Notion; build CV + Gmail draft only for the strongest few.
-  const token = googleEnabled() ? await google.getGoogleAccessToken() : null;
-  if (!token) console.log("Google OAuth not fully configured: skipping CVs and Gmail drafts.");
+  let token = null;
+  if (googleEnabled()) {
+    try {
+      token = await google.getGoogleAccessToken();
+    } catch (err) {
+      console.error(`Google OAuth unavailable; continuing without CVs and Gmail drafts: ${err.message}`);
+    }
+  } else {
+    console.log("Google OAuth not fully configured: skipping CVs and Gmail drafts.");
+  }
 
   let materialsMade = 0;
   for (const item of accepted) {
